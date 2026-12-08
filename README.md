@@ -31,7 +31,7 @@ Drop this step into any pull-request workflow to gate model, prompt, or quantiza
 Or run the zero-dependency CLI locally with Python 3.12+:
 
 ```bash
-python -m release_gate.cli --baseline-file data/f16.json --candidate-file data/q4_k_m.json
+python -m release_gate.cli --data-dir data --candidate q4_k_m
 ```
 
 On the real results of [sql-under-compression](https://github.com/zuhalsicim/sql-under-compression) it says hold for the 4-bit q4_k_m: it answers 33 fewer of 1,034 Spider questions than f16 (59 lost, 26 gained, p = 0.00045), more than the 1-point policy allows, although it is 2.6 times as fast. q8_0 ships. q5_k_m gets "cannot tell": no loss is shown, but a 1-point loss could hide in that run.

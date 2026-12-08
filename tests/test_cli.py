@@ -4,6 +4,8 @@
 """Command-line gate (`python -m release_gate.cli`) on the real benchmark and standalone JSON/JSONL files."""
 
 import json
+import re
+import shlex
 from pathlib import Path
 
 import pytest
@@ -11,7 +13,8 @@ import pytest
 from release_gate import cli
 from release_gate.data import DataError
 
-DATA = Path(__file__).resolve().parent.parent / "data"
+ROOT = Path(__file__).resolve().parent.parent
+DATA = ROOT / "data"
 
 
 def _write_json(path: Path, payload: object) -> Path:
@@ -233,3 +236,27 @@ def test_main_exits_with_run_code(monkeypatch: pytest.MonkeyPatch) -> None:
     with pytest.raises(SystemExit) as stop:
         cli.main()
     assert stop.value.code == 0
+
+
+def test_readme_cli_example_reproduces_published_hold(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    section = readme.split("## GitHub Action (CI Gate in 1 Minute)", 1)[1].split("\n## ", 1)[0]
+    match = re.search(r"```bash\n(.*?)\n```", section, re.DOTALL)
+    assert match is not None
+    tokens = shlex.split(match.group(1).strip())
+    assert tokens[:3] == ["python", "-m", "release_gate.cli"]
+
+    monkeypatch.chdir(ROOT)
+    code = cli.run(tokens[3:])
+    captured = capsys.readouterr()
+
+    assert code == 1
+    assert captured.err == ""
+    assert "## Release gate: **hold** (`q4_k_m` vs `f16`)" in captured.out
+    assert "| Lost / gained | 59 / 26 (+3.2 pts net loss) |" in captured.out
+    assert "2.60 times as fast" in captured.out
+    assert "2.03 GB of memory at its peak" in captured.out
+    assert "Additional decision: inferior." in captured.out
