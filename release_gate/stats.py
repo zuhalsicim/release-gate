@@ -46,7 +46,11 @@ def sign_test(lost: int, gained: int) -> float:
     if tosses == 0:
         return 1.0
     smaller = min(lost, gained)
-    one_side = sum(math.comb(tosses, heads) for heads in range(smaller + 1))
+    term = 1
+    one_side = 1
+    for heads in range(1, smaller + 1):
+        term = term * (tosses - heads + 1) // heads
+        one_side += term
     # Python divides big integers exactly and rounds once, so this stays accurate for large counts.
     return min(1.0, 2 * one_side / (1 << tosses))
 
@@ -58,21 +62,24 @@ def most_even_split_below(differing: int, level: float = 0.05) -> tuple[int, int
     for 14 differing questions the answer is (12, 2), because 12 to 2 is below
     0.05 and 11 to 3 is not. If no split is below the level, return None.
 
-    The p-value only grows as the split gets more even, so one pass from the
-    most uneven split upwards is enough.
+    The sign test's p-value is non-decreasing as the split gets more even, so
+    binary search over `smaller` finds the exact boundary in O(log n) calls.
     """
     if differing < 0:
         raise ValueError(f"cannot split {differing} questions")
     if not 0 < level < 1:
         raise ValueError(f"the significance level must be between 0 and 1, not {level}")
-    best = None
-    tail = 0
-    for smaller in range(differing // 2 + 1):
-        tail += math.comb(differing, smaller)
-        if min(1.0, 2 * tail / 2**differing) >= level:
-            break
-        best = (differing - smaller, smaller)
-    return best
+    if sign_test(differing, 0) >= level:
+        return None
+    low = 0
+    high = differing // 2
+    while low < high:
+        mid = (low + high + 1) // 2
+        if sign_test(differing - mid, mid) < level:
+            low = mid
+        else:
+            high = mid - 1
+    return (differing - low, low)
 
 
 def smallest_detectable_net_loss(differing: int, level: float = 0.05) -> int | None:
@@ -386,30 +393,30 @@ def _sweep_tail(
     """Walk one window edge, updating the conditional tail and its weighted sum.
 
     The lower edge steps to the next success count. The upper edge uses the
-    current count and the complementary probability when the step is even.
-    Each branch multiplies in the same order as the three loops this replaced.
+    keep probability when the step is even. Every step uses the same update:
+    one flag chooses the probability, and the other chooses whether an even step subtracts.
     """
     if kind == "upper":
         discordants: range = range(spec.low, spec.high)
         initial_weight_index = 0
         success_bias = 0
         weight_shift = 1
-        complement_on_even = True
-        even_subtracts_loss_probability = True
+        keep_when_even = True
+        subtract_when_even = True
     elif kind == "lower-forward":
         discordants = range(start, end)
         initial_weight_index = start - spec.low
         success_bias = 1
         weight_shift = 1
-        complement_on_even = False
-        even_subtracts_loss_probability = True
+        keep_when_even = False
+        subtract_when_even = True
     else:
         discordants = range(start - 1, end - 1, -1)
         initial_weight_index = start - spec.low
         success_bias = 1
         weight_shift = 0
-        complement_on_even = False
-        even_subtracts_loss_probability = False
+        keep_when_even = False
+        subtract_when_even = False
     tail = start_tail
     acc = spec.weights[initial_weight_index] * tail
     cursor = _BinomPmfCursor(spec.loss_probability)
@@ -419,16 +426,8 @@ def _sweep_tail(
     for discordant in discordants:
         pmf = cursor.at(discordant, (discordant + net_loss + success_bias) // 2)
         even = (discordant + net_loss) % 2 == 0
-        if complement_on_even:
-            probability = keep_probability if even else loss_probability
-            subtract = even
-        elif even_subtracts_loss_probability:
-            probability = loss_probability if even else keep_probability
-            subtract = even
-        else:
-            probability = loss_probability if even else keep_probability
-            subtract = not even
-        if subtract:
+        probability = keep_probability if keep_when_even == even else loss_probability
+        if subtract_when_even == even:
             tail -= probability * pmf
         else:
             tail += probability * pmf
@@ -668,19 +667,18 @@ def paired_noninferiority(
     neither is rejected the result is "inconclusive".
 
     The result is additional. It is not a regulatory non-inferiority claim:
-    the margin and the level are whatever the caller passes.
+    the margin and the level are whatever the caller passes. If the incomplete
+    beta does not converge, that error propagates. A p-value of 1 would be
+    reported as inconclusive, which is not what a failed computation means.
     """
     delta = _validated_margin(lost, gained, total, margin_points, level)
     gamma = min(_NUISANCE_GAMMA_CAP, level / 2.0)
-    try:
-        lower_ci, upper_ci = _clopper_pearson(lost + gained, total, gamma)
-        low = max(delta, lower_ci)
-        high = min(1.0, upper_ci)
-        if high < low:
-            if low - high > _PSI_TOLERANCE:
-                return _pack(gamma, 1.0, margin_points, level)
-            high = low
-        lower_tail, upper_tail = _maximize_tails(total, lost - gained, delta, low, high)
-    except _BetaConvergenceError:
-        return _pack(1.0, 1.0, margin_points, level)
+    lower_ci, upper_ci = _clopper_pearson(lost + gained, total, gamma)
+    low = max(delta, lower_ci)
+    high = min(1.0, upper_ci)
+    if high < low:
+        if low - high > _PSI_TOLERANCE:
+            return _pack(gamma, 1.0, margin_points, level)
+        high = low
+    lower_tail, upper_tail = _maximize_tails(total, lost - gained, delta, low, high)
     return _pack(min(1.0, lower_tail + gamma), min(1.0, upper_tail + gamma), margin_points, level)

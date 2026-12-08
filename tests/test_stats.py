@@ -2,6 +2,7 @@
 # Copyright (c) 2026 Zuhal Karadavut
 
 import math
+import time
 
 import pytest
 
@@ -87,6 +88,24 @@ class TestMostEvenSplitBelow:
     def test_negative_count_is_refused(self) -> None:
         with pytest.raises(ValueError):
             most_even_split_below(-1)
+
+    def test_matches_linear_scan_across_small_counts(self) -> None:
+        for level in (0.01, 0.05, 0.25):
+            for differing in range(31):
+                expected: tuple[int, int] | None = None
+                for smaller in range(differing // 2 + 1):
+                    if sign_test(differing - smaller, smaller) >= level:
+                        break
+                    expected = (differing - smaller, smaller)
+                assert most_even_split_below(differing, level) == expected
+
+    def test_large_differing_count_stays_fast_and_exact(self) -> None:
+        start = time.perf_counter()
+        split = most_even_split_below(2000)
+        elapsed = time.perf_counter() - start
+        assert split == (1045, 955)
+        assert sign_test(1045, 955) < 0.05 <= sign_test(1044, 956)
+        assert elapsed < 0.05
 
 
 class TestSmallestDetectableNetLoss:
@@ -212,14 +231,12 @@ class TestPairedNonInferiority:
         assert non_inferior.non_inferior_p == pytest.approx(0.025287802973223462, abs=1e-9)
         assert non_inferior.inferior_p == pytest.approx(0.9797688181120707, abs=1e-9)
 
-    def test_non_convergence_falls_back_conservatively(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    def test_non_convergence_is_raised(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(stats, "_BETA_MAX_ITERATIONS", 1)
         paired_noninferiority.cache_clear()
         try:
-            result = paired_noninferiority(50, 50, 200, 1.0)
-            assert result.decision == "inconclusive"
-            assert result.non_inferior_p == 1.0
-            assert result.inferior_p == 1.0
+            with pytest.raises(stats._BetaConvergenceError, match="did not converge"):
+                paired_noninferiority(50, 50, 200, 1.0)
         finally:
             paired_noninferiority.cache_clear()
 
