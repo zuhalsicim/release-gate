@@ -175,7 +175,7 @@ def create_app(
         raise
     metrics = Metrics()
 
-    app = FastAPI(title="release-gate", version="1.1.0")
+    app = FastAPI(title="release-gate", version="1.1.1")
     app.add_middleware(ObservabilityMiddleware, metrics=metrics)
 
     @app.exception_handler(RequestValidationError)

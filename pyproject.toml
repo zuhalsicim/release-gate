@@ -1,6 +1,6 @@
 [project]
 name = "release-gate"
-version = "1.1.0"
+version = "1.1.1"
 description = "May this model version replace the current release, and if not, why?"
 requires-python = ">=3.12"
 license = { text = "Apache-2.0" }
