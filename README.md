@@ -270,7 +270,7 @@ My recent work focuses on numerical reliability for scientific machine learning 
 
 ## License
 
-Apache-2.0, see [`LICENSE`](LICENSE). The result files in `data/` come from [sql-under-compression](https://github.com/zuhalsicim/sql-under-compression), also Apache-2.0.
+Code: Apache-2.0, see [`LICENSE`](LICENSE). The result files in `data/` come from [sql-under-compression](https://github.com/zuhalsicim/sql-under-compression) (model outputs evaluated on Spider, Yu et al. 2018, CC BY-SA 4.0; no Spider questions or reference SQL are included).
 
 ## Related Verification & Scientific Computing Suites
 
