@@ -268,7 +268,7 @@ The core decision invariants of this gating model (never returning `ship` on tin
 
 My recent work focuses on numerical reliability for scientific machine learning ([`sciml-precision-audit`](https://github.com/zuhalsicim/sciml-precision-audit)) and formal SQL verification in Lean 4 ([`sql-rewrite-scorecard`](https://github.com/zuhalsicim/sql-rewrite-scorecard)). Full write-ups are at [zuhalsicimkaradavut.com](https://zuhalsicimkaradavut.com).
 
-## Licence
+## License
 
 Apache-2.0, see [`LICENSE`](LICENSE). The result files in `data/` come from [sql-under-compression](https://github.com/zuhalsicim/sql-under-compression), also Apache-2.0.
 
